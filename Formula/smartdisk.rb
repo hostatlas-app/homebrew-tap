@@ -3,7 +3,7 @@
 class Smartdisk < Formula
   desc "Disk health: SMART, surface tests, rescue copies and secure erase"
   homepage "https://smartdisk.io/"
-  version "0.6.1"
+  version "0.6.2"
 
   on_macos do
     # SMART over USB reads through libusb.
@@ -11,22 +11,22 @@ class Smartdisk < Formula
 
     on_arm do
       url "https://releases.smartdisk.io/v#{version}/smartdisk-darwin-arm64"
-      sha256 "1e381d06641ff678122e25d4659e4ee7b747ac0585498409505944c1218e20d1"
+      sha256 "31bcc7ceea30d07f50ab01bf2ee71ad2886d1ddfcc2788b1ddd0e02db894e6a6"
     end
     on_intel do
       url "https://releases.smartdisk.io/v#{version}/smartdisk-darwin-amd64"
-      sha256 "516eceebf083ea32b91f496e0e0d2bfa789f2d5d042be3f0901b0f807d1ae7cf"
+      sha256 "d1c17cc2360301d764c6c20fae1b121c8d1bb3f1ee01d747c2be19418368dbd4"
     end
   end
 
   on_linux do
     on_arm do
       url "https://releases.smartdisk.io/v#{version}/smartdisk-linux-arm64"
-      sha256 "b1e93fff7ae5c8927799f7add9ebd9ea6ac25ec62f6700736bd898492d2518c7"
+      sha256 "1a07653364efe101b5db3fef4661176167313d77683bac1b7ed48ee0e38ff724"
     end
     on_intel do
       url "https://releases.smartdisk.io/v#{version}/smartdisk-linux-amd64"
-      sha256 "2517e74c3bc7ae9f587d02a9987cffda65518c24f6aed769e5abb47cedc8099f"
+      sha256 "c65b3304c713d8aec58c5934bc515c91f7a744f4b7d2fd135cb98f36f42f10be"
     end
   end
 
