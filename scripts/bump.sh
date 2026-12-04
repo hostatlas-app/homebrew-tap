@@ -13,7 +13,7 @@
 # release Ed25519 signature, the app's DMG Sparkle's EdDSA (Ed25519)
 # signature. A taken-over bucket therefore cannot slip its own checksums in
 # through this script. Needs curl and OpenSSL 3 (OPENSSL=… to pick one).
-set -eu
+set -euo pipefail
 
 cd "$(dirname "$0")/.."
 OPENSSL="${OPENSSL:-openssl}"
@@ -27,29 +27,48 @@ die() {
 }
 get() { curl -fsSL --retry 3 -o "$2" "$1" || die "cannot download $1"; }
 
-# verify <file> <base64 signature> <keys/….pub>
+# first <file>: its first line, in REPLY
+first() {
+  REPLY=""
+  IFS= read -r REPLY <"$1" || true
+}
+
+# verify <file> <file with the base64 signature> <keys/….pub>
 verify() {
+  tr -d '\r\n' <"$3" >"${tmp}/key.b64"
+  tr -d '\r\n' <"$2" >"${tmp}/sig.b64"
   {
     printf '\060\052\060\005\006\003\053\145\160\003\041\000'
-    tr -d '\r\n' <"$3" | "${OPENSSL}" base64 -d -A
+    "${OPENSSL}" base64 -d -A -in "${tmp}/key.b64"
   } >"${tmp}/key.der"
-  printf '%s' "$2" | tr -d '\r\n' | "${OPENSSL}" base64 -d -A >"${tmp}/sig.bin"
+  "${OPENSSL}" base64 -d -A -in "${tmp}/sig.b64" -out "${tmp}/sig.bin"
   "${OPENSSL}" pkeyutl -verify -pubin -keyform DER -inkey "${tmp}/key.der" -rawin -in "$1" -sigfile "${tmp}/sig.bin" >/dev/null ||
     die "signature check failed for $1 – refusing to bump"
 }
 
 formula() {
   get "${CLI_BASE}/version.json" "${tmp}/version.json"
-  tag="$(sed -n 's/.*"version": *"\(v[0-9][0-9.]*\)".*/\1/p' "${tmp}/version.json" | head -1)"
+  sed -n 's/.*"version": *"\(v[0-9][0-9.]*\)".*/\1/p' "${tmp}/version.json" >"${tmp}/tag"
+  first "${tmp}/tag"
+  tag="${REPLY}"
   [[ -n "${tag}" ]] || die "no version in ${CLI_BASE}/version.json"
   get "${CLI_BASE}/${tag}/checksums.txt" "${tmp}/checksums.txt"
   get "${CLI_BASE}/${tag}/checksums.txt.sig" "${tmp}/checksums.txt.sig"
-  verify "${tmp}/checksums.txt" "$(cat "${tmp}/checksums.txt.sig")" keys/release.pub
+  verify "${tmp}/checksums.txt" "${tmp}/checksums.txt.sig" keys/release.pub
+  # sum <platform>: its SHA-256 from checksums.txt, in REPLY
   sum() {
-    s="$(awk -v n="smartdisk-$1" '$2 == n { print $1 }' "${tmp}/checksums.txt")"
-    echo "${s}" | grep -Eq '^[0-9a-f]{64}$' || die "smartdisk-$1 is not in checksums.txt of ${tag}"
-    echo "${s}"
+    awk -v n="smartdisk-$1" '$2 == n { print $1 }' "${tmp}/checksums.txt" >"${tmp}/sum"
+    first "${tmp}/sum"
+    [[ "${REPLY}" =~ ^[0-9a-f]{64}$ ]] || die "smartdisk-$1 is not in checksums.txt of ${tag}"
   }
+  sum darwin-arm64
+  darwin_arm64="${REPLY}"
+  sum darwin-amd64
+  darwin_amd64="${REPLY}"
+  sum linux-arm64
+  linux_arm64="${REPLY}"
+  sum linux-amd64
+  linux_amd64="${REPLY}"
   version="${tag#v}"
   cat >Formula/smartdisk.rb <<EOF
 # Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
@@ -65,22 +84,22 @@ class Smartdisk < Formula
 
     on_arm do
       url "${CLI_BASE}/v#{version}/smartdisk-darwin-arm64"
-      sha256 "$(sum darwin-arm64)"
+      sha256 "${darwin_arm64}"
     end
     on_intel do
       url "${CLI_BASE}/v#{version}/smartdisk-darwin-amd64"
-      sha256 "$(sum darwin-amd64)"
+      sha256 "${darwin_amd64}"
     end
   end
 
   on_linux do
     on_arm do
       url "${CLI_BASE}/v#{version}/smartdisk-linux-arm64"
-      sha256 "$(sum linux-arm64)"
+      sha256 "${linux_arm64}"
     end
     on_intel do
       url "${CLI_BASE}/v#{version}/smartdisk-linux-amd64"
-      sha256 "$(sum linux-amd64)"
+      sha256 "${linux_amd64}"
     end
   end
 
@@ -105,13 +124,20 @@ EOF
 
 cask() {
   get "${APP_BASE}/appcast.xml" "${tmp}/appcast.xml"
-  version="$(sed -n 's/.*<sparkle:shortVersionString>\([0-9][0-9.]*\)<.*/\1/p' "${tmp}/appcast.xml" | head -1)"
-  url="$(sed -n 's/.*<enclosure url="\([^"]*\)".*/\1/p' "${tmp}/appcast.xml" | head -1)"
-  edsig="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "${tmp}/appcast.xml" | head -1)"
+  sed -n 's/.*<sparkle:shortVersionString>\([0-9][0-9.]*\)<.*/\1/p' "${tmp}/appcast.xml" >"${tmp}/version"
+  sed -n 's/.*<enclosure url="\([^"]*\)".*/\1/p' "${tmp}/appcast.xml" >"${tmp}/url"
+  sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "${tmp}/appcast.xml" >"${tmp}/edsig"
+  first "${tmp}/version"
+  version="${REPLY}"
+  first "${tmp}/url"
+  url="${REPLY}"
+  first "${tmp}/edsig"
+  edsig="${REPLY}"
   [[ -n "${version}" ]] && [[ -n "${edsig}" ]] || die "no version or signature in ${APP_BASE}/appcast.xml"
   [[ "${url}" = "${APP_BASE}/${version}/SmartDisk-${version}.dmg" ]] || die "unexpected DMG URL ${url}"
   get "${url}" "${tmp}/app.dmg"
-  verify "${tmp}/app.dmg" "${edsig}" keys/sparkle.pub
+  printf '%s' "${edsig}" >"${tmp}/edsig"
+  verify "${tmp}/app.dmg" "${tmp}/edsig" keys/sparkle.pub
   sha="$(shasum -a 256 "${tmp}/app.dmg" 2>/dev/null || sha256sum "${tmp}/app.dmg")"
   sha="${sha%% *}"
   cat >Casks/smartdisk.rb <<EOF
@@ -156,6 +182,9 @@ EOF
 case "${1:-all}" in
   formula) formula ;;
   cask) cask ;;
-  all) formula && cask ;;
+  all)
+    formula
+    cask
+    ;;
   *) die "usage: scripts/bump.sh [formula|cask]" ;;
 esac
