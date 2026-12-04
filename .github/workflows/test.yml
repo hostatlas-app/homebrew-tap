@@ -20,9 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Homebrew/actions/setup-homebrew@main
-      - name: Tap this checkout
-        run: |
-          brew tap hostatlas-app/tap "$GITHUB_WORKSPACE"
+      # setup-homebrew taps this checkout; Homebrew 7 installs from a
+      # third-party tap only once it is trusted.
+      - run: brew trust --formula hostatlas-app/tap/smartdisk
       - run: brew style hostatlas-app/tap
       - run: brew install --formula hostatlas-app/tap/smartdisk
       - run: brew test hostatlas-app/tap/smartdisk
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Homebrew/actions/setup-homebrew@main
-      - run: brew tap hostatlas-app/tap "$GITHUB_WORKSPACE"
+      - run: brew trust --cask hostatlas-app/tap/smartdisk
       - run: brew audit --cask hostatlas-app/tap/smartdisk
       - run: brew install --cask hostatlas-app/tap/smartdisk
       - run: smartdisk --version
