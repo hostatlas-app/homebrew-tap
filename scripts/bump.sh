@@ -22,19 +22,22 @@ APP_BASE="${APP_BASE:-https://download.smartdisk.io}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-die() {
+die()
+{
   echo "bump: $*" >&2; exit 1
 }
 get() { curl -fsSL --retry 3 -o "$2" "$1" || die "cannot download $1"; }
 
 # first <file>: its first line, in REPLY
-first() {
+first()
+{
   REPLY=""
   IFS= read -r REPLY <"$1" || true
 }
 
 # verify <file> <file with the base64 signature> <keys/….pub>
-verify() {
+verify()
+{
   tr -d '\r\n' <"$3" >"${tmp}/key.b64"
   tr -d '\r\n' <"$2" >"${tmp}/sig.b64"
   {
@@ -46,7 +49,8 @@ verify() {
     die "signature check failed for $1 – refusing to bump"
 }
 
-formula() {
+formula()
+{
   get "${CLI_BASE}/version.json" "${tmp}/version.json"
   sed -n 's/.*"version": *"\(v[0-9][0-9.]*\)".*/\1/p' "${tmp}/version.json" >"${tmp}/tag"
   first "${tmp}/tag"
@@ -56,7 +60,8 @@ formula() {
   get "${CLI_BASE}/${tag}/checksums.txt.sig" "${tmp}/checksums.txt.sig"
   verify "${tmp}/checksums.txt" "${tmp}/checksums.txt.sig" keys/release.pub
   # sum <platform>: its SHA-256 from checksums.txt, in REPLY
-  sum() {
+  sum()
+  {
     awk -v n="smartdisk-$1" '$2 == n { print $1 }' "${tmp}/checksums.txt" >"${tmp}/sum"
     first "${tmp}/sum"
     [[ "${REPLY}" =~ ^[0-9a-f]{64}$ ]] || die "smartdisk-$1 is not in checksums.txt of ${tag}"
@@ -122,7 +127,8 @@ EOF
   echo "Formula: smartdisk ${version}"
 }
 
-cask() {
+cask()
+{
   get "${APP_BASE}/appcast.xml" "${tmp}/appcast.xml"
   sed -n 's/.*<sparkle:shortVersionString>\([0-9][0-9.]*\)<.*/\1/p' "${tmp}/appcast.xml" >"${tmp}/version"
   sed -n 's/.*<enclosure url="\([^"]*\)".*/\1/p' "${tmp}/appcast.xml" >"${tmp}/url"
@@ -134,7 +140,7 @@ cask() {
   first "${tmp}/edsig"
   edsig="${REPLY}"
   [[ -n "${version}" ]] && [[ -n "${edsig}" ]] || die "no version or signature in ${APP_BASE}/appcast.xml"
-  [[ "${url}" = "${APP_BASE}/${version}/SmartDisk-${version}.dmg" ]] || die "unexpected DMG URL ${url}"
+  [[ "${url}" == "${APP_BASE}/${version}/SmartDisk-${version}.dmg" ]] || die "unexpected DMG URL ${url}"
   get "${url}" "${tmp}/app.dmg"
   printf '%s' "${edsig}" >"${tmp}/edsig"
   verify "${tmp}/app.dmg" "${tmp}/edsig" keys/sparkle.pub
