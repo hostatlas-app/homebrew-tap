@@ -1,0 +1,41 @@
+# Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+#
+# Installs and tests the formula on macOS and Linux and the cask on macOS.
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_run:
+    workflows: [Bump]
+    types: [completed]
+
+jobs:
+  formula:
+    strategy:
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Homebrew/actions/setup-homebrew@main
+      - name: Tap this checkout
+        run: |
+          brew tap hostatlas-app/tap "$GITHUB_WORKSPACE"
+      - run: brew style hostatlas-app/tap
+      - run: brew install --formula hostatlas-app/tap/smartdisk
+      - run: brew test hostatlas-app/tap/smartdisk
+      - run: brew audit --formula hostatlas-app/tap/smartdisk
+
+  cask:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Homebrew/actions/setup-homebrew@main
+      - run: brew tap hostatlas-app/tap "$GITHUB_WORKSPACE"
+      - run: brew audit --cask hostatlas-app/tap/smartdisk
+      - run: brew install --cask hostatlas-app/tap/smartdisk
+      - run: smartdisk --version
+      - run: brew uninstall --cask hostatlas-app/tap/smartdisk

@@ -1,0 +1,36 @@
+# Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
+#
+# Follows new releases: rewrites the formula and the cask from the release
+# buckets – only after their signatures check out (scripts/bump.sh) – and
+# commits the change.
+name: Bump
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: bump
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write formula and cask for the latest releases
+        run: scripts/bump.sh
+      - name: Commit
+        run: |
+          if git diff --quiet; then
+            echo "Nothing new."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          msg="$(grep -h '^  version' Formula/smartdisk.rb Casks/smartdisk.rb | tr -d '"' | awk '{print $2}' | paste -sd' ' -)"
+          git commit -am "smartdisk: formula and cask for $msg"
+          git push
