@@ -4,8 +4,8 @@
 and secure erase.
 
 ```bash
-brew install hostatlas-app/tap/smartdisk          # command line (macOS, Linux)
-brew install --cask hostatlas-app/tap/smartdisk   # SmartDisk for Mac (app, includes the CLI)
+brew install --formula hostatlas-app/tap/smartdisk  # command line (macOS, Linux)
+brew install --cask hostatlas-app/tap/smartdisk     # SmartDisk for Mac (app, includes the CLI)
 ```
 
 Install one of the two: the app brings its own `smartdisk` and links it like the formula does.
