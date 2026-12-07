@@ -35,26 +35,22 @@ first()
   IFS= read -r REPLY <"$1" || true
 }
 
-# check <file> <file with the base64 signature> <keys/….pub>: status only
-check()
-{
-  tr -d '\r\n' <"$3" >"${tmp}/key.b64"
-  tr -d '\r\n' <"$2" >"${tmp}/sig.b64"
-  {
-    printf '\060\052\060\005\006\003\053\145\160\003\041\000'
-    "${OPENSSL}" base64 -d -A -in "${tmp}/key.b64"
-  } >"${tmp}/key.der"
-  "${OPENSSL}" base64 -d -A -in "${tmp}/sig.b64" -out "${tmp}/sig.bin"
-  "${OPENSSL}" pkeyutl -verify -pubin -keyform DER -inkey "${tmp}/key.der" -rawin -in "$1" -sigfile "${tmp}/sig.bin" >/dev/null 2>&1
-}
-
 # verify <file> <file with the base64 signature> <keys/….pub>...: dies unless
 # one of the keys verifies the signature
 verify()
 {
   local key
+  tr -d '\r\n' <"$2" >"${tmp}/sig.b64"
+  "${OPENSSL}" base64 -d -A -in "${tmp}/sig.b64" -out "${tmp}/sig.bin"
   for key in "${@:3}"; do
-    check "$1" "$2" "${key}" && return 0
+    tr -d '\r\n' <"${key}" >"${tmp}/key.b64"
+    {
+      printf '\060\052\060\005\006\003\053\145\160\003\041\000'
+      "${OPENSSL}" base64 -d -A -in "${tmp}/key.b64"
+    } >"${tmp}/key.der"
+    if "${OPENSSL}" pkeyutl -verify -pubin -keyform DER -inkey "${tmp}/key.der" -rawin -in "$1" -sigfile "${tmp}/sig.bin" >/dev/null 2>&1; then
+      return 0
+    fi
   done
   die "signature check failed for $1 – refusing to bump"
 }
