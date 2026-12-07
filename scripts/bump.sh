@@ -42,13 +42,15 @@ verify()
   local key
   tr -d '\r\n' <"$2" >"${tmp}/sig.b64"
   "${OPENSSL}" base64 -d -A -in "${tmp}/sig.b64" -out "${tmp}/sig.bin"
-  for key in "${@:3}"; do
+  for key in "${@:3}"
+  do
     tr -d '\r\n' <"${key}" >"${tmp}/key.b64"
     {
       printf '\060\052\060\005\006\003\053\145\160\003\041\000'
       "${OPENSSL}" base64 -d -A -in "${tmp}/key.b64"
     } >"${tmp}/key.der"
-    if "${OPENSSL}" pkeyutl -verify -pubin -keyform DER -inkey "${tmp}/key.der" -rawin -in "$1" -sigfile "${tmp}/sig.bin" >/dev/null 2>&1; then
+    if "${OPENSSL}" pkeyutl -verify -pubin -keyform DER -inkey "${tmp}/key.der" -rawin -in "$1" -sigfile "${tmp}/sig.bin" >/dev/null 2>&1
+    then
       return 0
     fi
   done
