@@ -35,8 +35,8 @@ first()
   IFS= read -r REPLY <"$1" || true
 }
 
-# verify <file> <file with the base64 signature> <keys/….pub>
-verify()
+# check <file> <file with the base64 signature> <keys/….pub>: status only
+check()
 {
   tr -d '\r\n' <"$3" >"${tmp}/key.b64"
   tr -d '\r\n' <"$2" >"${tmp}/sig.b64"
@@ -45,8 +45,18 @@ verify()
     "${OPENSSL}" base64 -d -A -in "${tmp}/key.b64"
   } >"${tmp}/key.der"
   "${OPENSSL}" base64 -d -A -in "${tmp}/sig.b64" -out "${tmp}/sig.bin"
-  "${OPENSSL}" pkeyutl -verify -pubin -keyform DER -inkey "${tmp}/key.der" -rawin -in "$1" -sigfile "${tmp}/sig.bin" >/dev/null ||
-    die "signature check failed for $1 – refusing to bump"
+  "${OPENSSL}" pkeyutl -verify -pubin -keyform DER -inkey "${tmp}/key.der" -rawin -in "$1" -sigfile "${tmp}/sig.bin" >/dev/null 2>&1
+}
+
+# verify <file> <file with the base64 signature> <keys/….pub>...: dies unless
+# one of the keys verifies the signature
+verify()
+{
+  local key
+  for key in "${@:3}"; do
+    check "$1" "$2" "${key}" && return 0
+  done
+  die "signature check failed for $1 – refusing to bump"
 }
 
 formula()
@@ -58,7 +68,9 @@ formula()
   [[ -n "${tag}" ]] || die "no version in ${CLI_BASE}/version.json"
   get "${CLI_BASE}/${tag}/checksums.txt" "${tmp}/checksums.txt"
   get "${CLI_BASE}/${tag}/checksums.txt.sig" "${tmp}/checksums.txt.sig"
-  verify "${tmp}/checksums.txt" "${tmp}/checksums.txt.sig" keys/release.pub
+  # keys/release-v0.6.pub: the release key up to v0.6.2, accepted only until
+  # v0.7.0 (signed with keys/release.pub) is the latest release – then remove it.
+  verify "${tmp}/checksums.txt" "${tmp}/checksums.txt.sig" keys/release.pub keys/release-v0.6.pub
   # sum <platform>: its SHA-256 from checksums.txt, in REPLY
   sum()
   {

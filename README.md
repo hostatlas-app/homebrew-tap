@@ -19,7 +19,7 @@ only taken after its signature checks out against the public keys in `keys/`:
 
 | | Signed file | Key |
 |---|---|---|
-| Formula | `checksums.txt` (Ed25519, release key) | `keys/release.pub` |
+| Formula | `checksums.txt` (Ed25519, release key) | `keys/release.pub` (v0.7.0 on); `keys/release-v0.6.pub` until v0.7.0 is out |
 | Cask | the DMG itself (Sparkle EdDSA) | `keys/sparkle.pub` |
 
 So a taken-over release bucket cannot get its own files into this tap. The **Bump** workflow
