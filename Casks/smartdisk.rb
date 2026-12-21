@@ -1,8 +1,8 @@
 # Copyright (c) 2026 HostAtlas Technologies LLC. All rights reserved.
 # Written by scripts/bump.sh – do not edit by hand.
 cask "smartdisk" do
-  version "0.2.2"
-  sha256 "6e8ade442d2e8f91ef9ee73b15d65f0ba066a2a71fddcfcde1067029975b2011"
+  version "0.2.5"
+  sha256 "03afdfebcbfaea642aecf2985494a24da326a16994c58be0e0eeec6fc9a36e23"
 
   url "https://download.smartdisk.io/#{version}/SmartDisk-#{version}.dmg"
   name "SmartDisk"
